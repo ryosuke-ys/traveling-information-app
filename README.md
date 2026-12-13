@@ -30,8 +30,20 @@ AWS上の構築をすべてTerraformでコード化し、要件整理から設�
 - 通知：AWS Budgetsで月5ドルの予算アラート（通知のみで課金は止まらず、データの反映も遅れる）
 - 予防：NAT Gateway、RDSなど常時課金されるサービスは使わない。Terraformで作り、まとめて削除できる状態を保つ
 
+### 4. 画面はS3を直接公開せず、非公開のS3 + CloudFront（OAC）で配信する
+- S3のバケットは公開禁止の設定を4項目すべて有効にし、非公開のままにする
+- CloudFrontのOACで署名したリクエストだけを、バケットポリシーで許可する（条件に自分のディストリビューションのARNを指定）
+- 理由：S3を直接公開する方式と比べて、バケットを公開せずに済み、HTTPSにも対応でき、配信拠点のキャッシュで速くなるため
+
+## 詰まった点と解決
+| 症状 | 原因 | 対処 |
+|---|---|---|
+| SSOでログインしたのに `InvalidClientTokenId` | プロファイル未指定のため、CLIが認証情報を探す順番に従い、以前の作業で残った長期キー（`.aws\credentials` の `[default]`）を使っていた | 長期キーのファイルを削除し、`AWS_PROFILE=dev` を設定。AWS側にもキーが残っていないことを確認 |
+| `terraform init` がタイムアウト | プロバイダー（数百MB）の配布元への接続が一時的に不安定だった | 再実行で解決 |
+| `terraform plan` で `failed to find SSO session section` | SSOセッション名にスペースが入っていた（`my -sso`）。CLIは読めたが、Terraformが使うGo製のSDKは読めなかった | 設定ファイルを書き直し、名前を `my-sso` に統一 |
+
 ## 進捗
 - [x] Day 1：AWSアカウントの安全設定、ツールの準備、リポジトリ作成
-- [ ] Day 2：S3 + CloudFrontで静的ページを公開
+- [x] Day 2：S3 + CloudFrontで静的ページを公開
 - [ ] Day 3：API Gateway + Lambdaで一覧取得API
 - [ ] Day 4：DynamoDBに接続し、47件のデータを投入
